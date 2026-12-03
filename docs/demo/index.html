@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECG noise test</title>
+<meta name="description" content="Add real recorded noise to an ECG and watch atrial fibrillation detectors change their answers.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{--paper:#fff;--ecg:#fdf0f1;--grid:#f3d3d7;--ink:#17263c;--soft:#4c5a6e;--link:#1b5a9c;--ev:#b0172b;--no:#c3cad4;--miss:#8a5a00;--line:#d9dee6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--paper:#121b29;--ecg:#1e2231;--grid:#2f2d3e;--ink:#e9eef5;--soft:#adb8c7;--link:#8fc0f5;--ev:#f0788a;--no:#4a5667;--miss:#e8b04d;--line:#2d3a4d;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1.0625rem/1.55 "Atkinson Hyperlegible",Verdana,sans-serif}
+a{color:var(--link);text-underline-offset:.18em}
+.wrap{max-width:68rem;margin:0 auto;padding:0 1.25rem}
+header.wrap{padding-top:2.25rem;padding-bottom:1.25rem}
+h1{font-size:clamp(2rem,5vw,3rem);line-height:1.08;letter-spacing:-.02em;margin:0 0 .6rem}
+header p{max-width:42rem;margin:0;font-size:1.15rem}
+.controls{display:flex;flex-wrap:wrap;gap:1rem 2.25rem;align-items:flex-end;margin:0 0 1rem}
+.controls>*{min-width:0}
+label,legend{font-weight:700;padding:0}
+fieldset{border:0;margin:0;padding:0}
+fieldset div{display:flex;flex-wrap:wrap;gap:.35rem 1.1rem;min-height:2.6rem;align-items:center}
+fieldset label{font-weight:400;display:flex;gap:.4rem;align-items:center}
+select{display:block;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--soft);border-radius:4px;padding:.45rem .6rem;min-height:2.6rem;max-width:100%}
+.snr{flex:1 1 15rem}
+.snr input{display:block;width:100%;height:2.6rem;margin:0;accent-color:var(--ev)}
+input[type=radio]{accent-color:var(--ev);width:1.1rem;height:1.1rem;margin:0}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+canvas{display:block;width:100%;background:var(--ecg)}
+.key{display:flex;flex-wrap:wrap;gap:.2rem 1.4rem;list-style:none;margin:.6rem 0 0;padding:0;color:var(--soft);font-size:.98rem}
+.key b{color:var(--ink);font-variant-numeric:tabular-nums}
+.key svg{width:.9em;height:.9em;margin-right:.4em;vertical-align:-.08em}
+.answers{margin:1.75rem 0 0;padding:0;list-style:none;border-top:2px solid var(--ink)}
+.answers li{display:grid;grid-template-columns:15rem 1fr 14rem;gap:.4rem 1.5rem;align-items:center;padding:.8rem 0;border-bottom:1px solid var(--line)}
+.answers small{display:block;color:var(--soft);font-size:.92rem;line-height:1.35}
+.bar{position:relative;height:1.1rem;background:var(--no)}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+.bar.pos i{background:var(--ev)}
+.bar u{position:absolute;top:-.35rem;bottom:-.35rem;width:3px;background:var(--paper);outline:1.5px solid var(--ink)}
+.say b{display:block;font-size:1.15rem;line-height:1.3}
+.say.wrong b{color:var(--ev)}
+.say span{color:var(--soft);font-size:.95rem}
+section{padding:2.5rem 0 0}
+h2{font-size:1.5rem;line-height:1.2;margin:0 0 .6rem}
+section p{max-width:44rem;margin:0 0 .9rem}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;margin:0 0 1rem}
+th,td{text-align:left;font-weight:400;padding:.45rem 1.75rem .45rem 0;border-bottom:1px solid var(--line)}
+thead th{color:var(--soft)}
+td{font-weight:700;font-variant-numeric:tabular-nums}
+footer{margin:2.5rem 0 0;border-top:1px solid var(--line);padding:1.5rem 0 3rem;color:var(--soft)}
+footer p{max-width:44rem;margin:0 0 .6rem}
+#status{color:var(--ev);margin:0}
+#status:empty{display:none}
+@media (max-width:48rem){.answers li{grid-template-columns:1fr}.snr{flex-basis:100%}th,td{padding-right:.9rem}}
+</style>
+</head>
+<body>
+<header class="wrap">
+<h1>Add noise to a heartbeat</h1>
+<p>Choose an ECG and drag the slider to mix in real recorded noise. Three detectors decide whether the rhythm is atrial fibrillation (AF).</p>
+</header>
+<main class="wrap">
+<form class="controls" onsubmit="return false">
+<div><label for="rec">Recording</label><select id="rec"></select></div>
+<fieldset><legend>Noise</legend><div>
+<label><input type="radio" name="noise" value="em" checked>Electrode motion</label>
+<label><input type="radio" name="noise" value="ma">Muscle</label>
+<label><input type="radio" name="noise" value="bw">Baseline wander</label></div></fieldset>
+<div class="snr"><label for="snr">Signal to noise: <output id="snrText" for="snr">no noise added</output></label><input id="snr" type="range" min="0" max="6" step="1" value="0"></div>
+</form>
+<p id="status" role="alert"></p>
+<canvas id="strip" role="img" aria-label="ECG trace with detected beats"></canvas>
+<ul class="key">
+<li><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0v10" stroke="currentColor" stroke-width="2.5"/></svg><b id="kKept">0</b> beats also found without added noise</li>
+<li style="color:var(--ev)"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0h10L5 10z" fill="currentColor"/></svg><b id="kExtra">0</b> extra beats</li>
+<li style="color:var(--miss)"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.8" fill="none" stroke="currentColor" stroke-width="2"/></svg><b id="kMissed">0</b> missed beats</li>
+</ul>
+<ul class="answers" aria-live="polite" id="answers"></ul>
+
+<section>
+<h2>What happens across the full study</h2>
+<p>One recording can go either way. These results cover 21,799 ECGs from 18,869 patients (PTB-XL, lead I), averaged over five trained copies of each model. Heavy noise is electrode motion at −6 dB, the last slider position.</p>
+<div class="scroll"><table><thead><tr><th scope="col">Error</th><th scope="col">No noise added</th><th scope="col">Heavy noise</th></tr></thead><tbody>
+<tr><th scope="row">Gradient boosting: false alarms</th><td>1.0%</td><td>13.9%</td></tr>
+<tr><th scope="row">Gradient boosting: missed AF</th><td>15.8%</td><td>27.5%</td></tr>
+<tr><th scope="row">Neural network: false alarms</th><td>1.6%</td><td>1.7%</td></tr>
+<tr><th scope="row">Neural network: missed AF</th><td>13.7%</td><td>50.3%</td></tr></tbody></table></div>
+<p>The first two detectors depend on finding heartbeats. Noise makes the beat finder invent some, and invented beats look like an irregular rhythm. The neural network reads the raw trace, and its main failure is missed AF.</p>
+</section>
+
+<section>
+<h2>What is running here</h2>
+<p>The beat finder, the single rule and the neural network run in your browser. Gradient boosting uses features from the Python pipeline, so its answers were computed in advance with the study's code for every slider position. The gradient boosting model and the network are the first of their five trained copies.</p>
+<p>The 12 recordings are a seeded random draw, four from each rhythm label, of 30-second recordings in the study's held-out test set. Noise is mixed by power: at 0 dB the added noise is as strong as the recording.</p>
+<p>The browser code gives the same beats and answers as the study's Python code on all 228 combinations of recording and noise here. <a href="https://github.com/TSFIRE99-bot/wearable-ecg-noise-stress-test">See the code, results and test</a>, archived at <a href="https://doi.org/10.5281/zenodo.24042752">doi:10.5281/zenodo.24042752</a>.</p>
+</section>
+</main>
+<footer><div class="wrap">
+<p>This is a research demonstration, not a medical device. It can't assess anyone's heart.</p>
+<p>ECGs and labels: <a href="https://doi.org/10.13026/D3D0-0F49">PhysioNet/CinC Challenge 2017</a>. Noise: <a href="https://doi.org/10.13026/C2HS3T">MIT-BIH Noise Stress Test Database</a>, resampled to 300 Hz. PhysioNet distributes both under the Open Data Commons Attribution License 1.0. Beat detection follows <a href="https://neuropsychology.github.io/NeuroKit/">NeuroKit2</a>.</p>
+<p>Tejas Menneni</p>
+</div></footer>
+<script src="engine.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const NAMES = { A: "atrial fibrillation", N: "normal rhythm", O: "another rhythm" };
+const MODELS = [
+  ["rule", "Single rule", "Flags uneven gaps between beats"],
+  ["lgbm", "Gradient boosting", "29 beat and wave features, computed in advance"],
+  ["cnn", "Neural network", "Reads the raw trace without a beat finder"]];
+let demo, worker, job = 0, view = null;
+
+function state() {
+  const i = Number($("snr").value), noise = document.querySelector("[name=noise]:checked").value;
+  return { rec: Number($("rec").value), noise, snr: i === 0 ? null : demo.snr[i - 1] };
+}
+
+function update() {
+  const s = state(), rec = demo.records[s.rec];
+  const key = s.snr === null ? "clean" : `${s.noise}_${s.snr}`;
+  const text = s.snr === null ? "no noise added" : `${String(s.snr).replace("-", "−")} dB`;
+  $("snrText").textContent = text;
+  $("snr").setAttribute("aria-valuetext", text);
+  const x = corrupt(rec, s.noise, s.snr), peaks = findBeats(x, demo);
+  const beats = matchBeats(rec.cleanBeats, peaks, Math.round(demo.rr.beat_match_tolerance_ms * demo.fs / 1000));
+  $("kKept").textContent = beats.kept.length;
+  $("kExtra").textContent = beats.extra.length;
+  $("kMissed").textContent = beats.missed.length;
+  view = { x, beats };
+  draw();
+  show("rule", ruleProbability(peaks, demo));
+  show("lgbm", rec.ref[key].lgbm);
+  show("cnn", null);
+  worker.postMessage({ job: ++job, ...s });
+}
+
+function show(model, p) {
+  const li = $("m-" + model), say = li.querySelector(".say"), bar = li.querySelector(".bar");
+  li.style.opacity = p === null ? .55 : 1;
+  if (p === null) return;
+  const label = demo.records[state().rec].label, af = p >= demo.calibration[model].threshold, right = af === (label === "A");
+  bar.classList.toggle("pos", af);
+  bar.firstElementChild.style.width = `${p * 100}%`;
+  say.classList.toggle("wrong", !right);
+  say.firstElementChild.textContent = (af ? "AF" : "Not AF") + (right ? "" : af ? ", a false alarm" : ", so AF is missed");
+  say.lastElementChild.textContent = `Score ${p.toFixed(2)}, says AF from ${demo.calibration[model].threshold.toFixed(2)}`;
+}
+
+function draw() {
+  if (!view) return;
+  const cv = $("strip"), css = getComputedStyle(document.documentElement), color = (n) => css.getPropertyValue(n).trim();
+  const w = cv.clientWidth, rows = w < 600 ? 5 : 3, rowH = 150, dpr = window.devicePixelRatio || 1, h = rows * rowH;
+  cv.style.height = h + "px";
+  cv.width = w * dpr;
+  cv.height = h * dpr;
+  const g = cv.getContext("2d"), { x, beats } = view, per = x.length / rows, sx = w / per;
+  g.scale(dpr, dpr);
+  g.strokeStyle = color("--grid");
+  g.lineWidth = 1;
+  g.beginPath();
+  const cell = sx * demo.fs * .2;
+  for (let a = 0; a <= w; a += cell) { g.moveTo(a, 0); g.lineTo(a, h); }
+  for (let a = 0; a <= h; a += cell) { g.moveTo(0, a); g.lineTo(w, a); }
+  g.stroke();
+  const sorted = Float32Array.from(x).sort(), q = (f) => sorted[Math.floor(f * (sorted.length - 1))];
+  const mid = (q(.002) + q(.998)) / 2, span = Math.max(q(.998) - q(.002), 1e-6), top = 24, sy = (rowH - top - 12) / span;
+  const at = (i) => [(i % per) * sx, Math.floor(i / per) * rowH];
+  g.strokeStyle = color("--ink");
+  g.lineWidth = 1.3;
+  g.lineJoin = "round";
+  for (let r = 0; r < rows; r++) {
+    g.save();
+    g.beginPath();
+    g.rect(0, r * rowH + top - 6, w, rowH - top + 4);
+    g.clip();
+    g.beginPath();
+    for (let i = 0; i < per; i++) g.lineTo(i * sx, r * rowH + top + (rowH - top) / 2 - (x[r * per + i] - mid) * sy);
+    g.stroke();
+    g.restore();
+  }
+  g.lineWidth = 2;
+  g.beginPath();
+  for (const b of beats.kept) { const [a, y] = at(b); g.moveTo(a, y + 4); g.lineTo(a, y + 15); }
+  g.stroke();
+  g.fillStyle = color("--ev");
+  for (const b of beats.extra) { const [a, y] = at(b); g.beginPath(); g.moveTo(a - 5, y + 4); g.lineTo(a + 5, y + 4); g.lineTo(a, y + 15); g.fill(); }
+  g.strokeStyle = color("--miss");
+  for (const b of beats.missed) { const [a, y] = at(b); g.beginPath(); g.arc(a, y + 9.5, 4.5, 0, 7); g.stroke(); }
+  cv.setAttribute("aria-label", `30 second ECG trace. ${beats.kept.length} beats match the recording without added noise, ${beats.extra.length} are extra and ${beats.missed.length} are missed.`);
+}
+
+const noNetwork = () => { $("status").textContent = "The neural network didn't run in this browser. The other two detectors still work."; };
+
+(async () => {
+  try {
+    demo = (await loadDemo("assets/")).demo;
+  } catch (e) {
+    $("status").textContent = "The recordings didn't load. Check your connection and reload the page.";
+    return;
+  }
+  demo.records.forEach((r, i) => {
+    r.cleanBeats = findBeats(Float32Array.from(r.signal), demo);
+    $("rec").add(new Option(`${r.id}, expert label: ${NAMES[r.label]}`, i));
+  });
+  for (const [id, name, what] of MODELS) {
+    const li = document.createElement("li");
+    li.id = "m-" + id;
+    li.innerHTML = `<div><b>${name}</b><small>${what}</small></div><div class="bar"><i></i><u style="left:${demo.calibration[id].threshold * 100}%"></u></div><div class="say"><b></b><span></span></div>`;
+    $("answers").append(li);
+  }
+  worker = new Worker("worker.js");
+  worker.onmessage = ({ data }) => {
+    if (data.job !== job) return;
+    if (data.error) noNetwork();
+    else show("cnn", data.cnn);
+  };
+  worker.onerror = noNetwork;
+  document.querySelector(".controls").addEventListener("input", update);
+  new ResizeObserver(draw).observe($("strip"));
+  matchMedia("(prefers-color-scheme:dark)").addEventListener("change", draw);
+  update();
+})();
+</script>
+</body>
+</html>

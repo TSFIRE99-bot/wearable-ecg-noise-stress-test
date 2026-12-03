@@ -5,7 +5,12 @@ with atrial fibrillation (AF) detection as the worked example.
 
 Author: Tejas Menneni, Columbus State Community College.
 
-Archived on Zenodo: [doi:10.5281/zenodo.24042752](https://doi.org/10.5281/zenodo.24042752) (all versions). The Physiological Measurement manuscript cites v1.0.6 ([doi:10.5281/zenodo.24403832](https://doi.org/10.5281/zenodo.24403832)), which contains the revision analyses added in v1.0.4 (v1.0.3, [doi:10.5281/zenodo.24352330](https://doi.org/10.5281/zenodo.24352330), added the first external noise analysis); the medRxiv version cites v1.0.2 ([doi:10.5281/zenodo.24042753](https://doi.org/10.5281/zenodo.24042753)).
+**[Try the live demo](https://tsfire99-bot.github.io/wearable-ecg-noise-stress-test/demo/)**: add recorded noise to an ECG in your
+browser and watch the detectors change their answers.
+
+![How performance changes as noise rises](outputs/figures/fig2_beat_detection.png)
+
+Archived on Zenodo: [doi:10.5281/zenodo.24042752](https://doi.org/10.5281/zenodo.24042752) (all versions). The Physiological Measurement manuscript cites v1.0.6 ([doi:10.5281/zenodo.24403832](https://doi.org/10.5281/zenodo.24403832)), which contains the revision analyses added in v1.0.4 (v1.0.3, [doi:10.5281/zenodo.24352330](https://doi.org/10.5281/zenodo.24352330), added the first external noise analysis); an earlier manuscript draft cites v1.0.2 ([doi:10.5281/zenodo.24042753](https://doi.org/10.5281/zenodo.24042753)).
 
 | Role | Dataset | What it gives the study |
 |---|---|---|
@@ -27,6 +32,28 @@ Full run, 5 seeds; 95% bootstrap CIs are in `outputs/tables/`.
 - The failure directions replicate on PTB-XL corrupted with the full noise grid (`scripts/external_noise.py`): under electrode motion at −6 dB the rule's specificity falls 0.91 → 0.38 and the CNN's sensitivity 0.86 → 0.50.
 - The false alarms start in beat detection. Against cardiologist annotations the R-peak detector adds about 15 spurious beats per minute at −6 dB electrode motion, and clean-signal R peaks restore the feature models' specificity (`rev_rpeak_validation.csv`, `rev_oracle.csv`).
 - Quality thresholds transfer poorly: a threshold set on CinC training data withholds 0–52% of clean PTB-XL recordings depending on the measure (`selective_thresholds.csv`).
+
+## Architecture
+
+```mermaid
+flowchart TD
+    C[CinC 2017<br/>8,528 ECGs] --> P[prepare: one lead, 300 Hz]
+    X[PTB-XL lead I<br/>21,799 ECGs] --> P
+    M[NSTDB noise<br/>bw, ma, em] --> P
+    P --> S[split: 80% train, 20% test,<br/>test IDs hashed and locked]
+    S --> F[features.py: beat detection,<br/>RR, P-wave and QRS features]
+    S --> R[cnn.py: raw 9 s windows]
+    F --> T[models.py: rule, logistic regression,<br/>LightGBM; five seeds]
+    R --> T
+    P --> N[noise.py: first half of each noise record<br/>for training augmentation]
+    N --> T
+    T --> U{unlock-test<br/>timestamp and frozen model list}
+    U --> E[evaluate: internal test and PTB-XL]
+    P --> N2[noise.py: second half of each noise record,<br/>18 noise conditions]
+    N2 --> E
+    E --> O[report: tables, figures,<br/>bootstrap intervals, paired tests]
+    E --> D[build_demo.py: browser demo]
+```
 
 ## Quick start
 
@@ -167,6 +194,17 @@ importance and rank stability, plus `summary.md`.
 | `fig5_calibration.png` | Reliability curves, clean vs electrode motion |
 | `fig6_shap.png` | Gradient-boosting SHAP importance, and how it shifts with noise |
 
+## Browser demo
+
+`docs/demo/` is a static page. The beat detector, the single-rule model and the seed-0 CNN run in JavaScript; LightGBM
+answers are computed in advance by the study code. The page has 12 recordings, a seeded random draw (four per rhythm label)
+of 30 s recordings from the test split. `scripts/build_demo.py` exports the data and needs the trained models.
+`scripts/test_demo.py` checks that the JavaScript gives the same beats and answers as the Python pipeline on all 228
+combinations of recording and noise.
+
+The ECGs, labels and noise in `docs/demo/assets/` come from the CinC 2017 and NSTDB databases, which PhysioNet distributes
+under the Open Data Commons Attribution License 1.0. The noise is resampled to 300 Hz.
+
 ## Compute
 
 Measured on an 8-core laptop CPU (no GPU), plugged in:
@@ -192,7 +230,7 @@ All data are openly available from PhysioNet: the PhysioNet/Computing in Cardiol
 (https://doi.org/10.13026/D3D0-0F49), PTB-XL v1.0.3 (https://doi.org/10.13026/KFZX-AW45), and the MIT-BIH Noise
 Stress Test Database (https://doi.org/10.13026/C2HS3T). No new data were collected.
 
-The manuscript will be added here once the medRxiv preprint is posted. `scripts/build_manuscript_docx.py` and
+The manuscript isn't included here. `scripts/build_manuscript_docx.py` and
 `scripts/build_supplement_docx.py` build the submission Word files, `scripts/docx_to_pdf.ps1` exports them to PDF, and
 `scripts/make_flow_diagram.py` draws the participant flow diagram (`fig0_flow.png`). The TRIPOD+AI reporting
 checklist, the submission checklist and a medRxiv form guide are in `docs/`.
