@@ -5,98 +5,161 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ECG noise test</title>
 <meta name="description" content="Add real recorded noise to an ECG and watch atrial fibrillation detectors change their answers.">
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700&family=Barlow+Condensed:wght@600&display=swap">
 <style>
-:root{--paper:#fff;--ecg:#fdf0f1;--grid:#f3d3d7;--ink:#17263c;--soft:#4c5a6e;--link:#1b5a9c;--ev:#b0172b;--no:#c3cad4;--miss:#8a5a00;--line:#d9dee6;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--paper:#121b29;--ecg:#1e2231;--grid:#2f2d3e;--ink:#e9eef5;--soft:#adb8c7;--link:#8fc0f5;--ev:#f0788a;--no:#4a5667;--miss:#e8b04d;--line:#2d3a4d;color-scheme:dark}}
+:root{--base:#faf9f6;--ink:#111;--soft:#55534e;--line:#dddad3;--fill:#efede7;--primary:#a3142a;--accent:#0b57d0;--on-accent:#fff;--r:6px;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--base:#0e0e10;--ink:#f4f4f5;--soft:#a9a9b0;--line:#303036;--fill:#1b1b1f;--primary:#ff7385;--accent:#7ab0ff;--on-accent:#0e0e10;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:400 1.0625rem/1.55 "Atkinson Hyperlegible",Verdana,sans-serif}
-a{color:var(--link);text-underline-offset:.18em}
-.wrap{max-width:68rem;margin:0 auto;padding:0 1.25rem}
-header.wrap{padding-top:2.25rem;padding-bottom:1.25rem}
-h1{font-size:clamp(2rem,5vw,3rem);line-height:1.08;letter-spacing:-.02em;margin:0 0 .6rem}
-header p{max-width:42rem;margin:0;font-size:1.15rem}
-.controls{display:flex;flex-wrap:wrap;gap:1rem 2.25rem;align-items:flex-end;margin:0 0 1rem}
+body{margin:0;background:var(--base);color:var(--ink);font:400 17px/24px "Atkinson Hyperlegible Next",Verdana,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,.verdict,.brand{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:600}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:var(--r)}
+.wrap{max-width:1248px;margin:0 auto;padding:0 24px}
+.top{border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-top:8px;padding-bottom:8px}
+.brand{display:flex;align-items:center;gap:8px;font-size:20px}
+.brand svg{width:32px;height:32px;display:block}
+.intro{padding-top:32px;padding-bottom:24px;display:flex;flex-wrap:wrap;gap:8px 48px;align-items:flex-end}
+h1{font-size:56px;line-height:56px;letter-spacing:-.02em;margin:0}
+.intro p{margin:0;max-width:472px;color:var(--soft)}
+
+.controls{display:grid;grid-template-columns:auto auto minmax(224px,1fr);gap:16px 32px;align-items:start;margin:0 0 16px}
 .controls>*{min-width:0}
-label,legend{font-weight:700;padding:0}
-fieldset{border:0;margin:0;padding:0}
-fieldset div{display:flex;flex-wrap:wrap;gap:.35rem 1.1rem;min-height:2.6rem;align-items:center}
-fieldset label{font-weight:400;display:flex;gap:.4rem;align-items:center}
-select{display:block;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--soft);border-radius:4px;padding:.45rem .6rem;min-height:2.6rem;max-width:100%}
-.snr{flex:1 1 15rem}
-.snr input{display:block;width:100%;height:2.6rem;margin:0;accent-color:var(--ev)}
-input[type=radio]{accent-color:var(--ev);width:1.1rem;height:1.1rem;margin:0}
-:focus-visible{outline:3px solid var(--link);outline-offset:2px}
-canvas{display:block;width:100%;background:var(--ecg)}
-.key{display:flex;flex-wrap:wrap;gap:.2rem 1.4rem;list-style:none;margin:.6rem 0 0;padding:0;color:var(--soft);font-size:.98rem}
-.key b{color:var(--ink);font-variant-numeric:tabular-nums}
-.key svg{width:.9em;height:.9em;margin-right:.4em;vertical-align:-.08em}
-.answers{margin:1.75rem 0 0;padding:0;list-style:none;border-top:2px solid var(--ink)}
-.answers li{display:grid;grid-template-columns:15rem 1fr 14rem;gap:.4rem 1.5rem;align-items:center;padding:.8rem 0;border-bottom:1px solid var(--line)}
-.answers small{display:block;color:var(--soft);font-size:.92rem;line-height:1.35}
-.bar{position:relative;height:1.1rem;background:var(--no)}
-.bar i{position:absolute;inset:0 auto 0 0;background:var(--ink)}
-.bar.pos i{background:var(--ev)}
-.bar u{position:absolute;top:-.35rem;bottom:-.35rem;width:3px;background:var(--paper);outline:1.5px solid var(--ink)}
-.say b{display:block;font-size:1.15rem;line-height:1.3}
-.say.wrong b{color:var(--ev)}
-.say span{color:var(--soft);font-size:.95rem}
-section{padding:2.5rem 0 0}
-h2{font-size:1.5rem;line-height:1.2;margin:0 0 .6rem}
-section p{max-width:44rem;margin:0 0 .9rem}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;margin:0 0 1rem}
-th,td{text-align:left;font-weight:400;padding:.45rem 1.75rem .45rem 0;border-bottom:1px solid var(--line)}
-thead th{color:var(--soft)}
-td{font-weight:700;font-variant-numeric:tabular-nums}
-footer{margin:2.5rem 0 0;border-top:1px solid var(--line);padding:1.5rem 0 3rem;color:var(--soft)}
-footer p{max-width:44rem;margin:0 0 .6rem}
-#status{color:var(--ev);margin:0}
-#status:empty{display:none}
-@media (max-width:48rem){.answers li{grid-template-columns:1fr}.snr{flex-basis:100%}th,td{padding-right:.9rem}}
+.controls label.name,legend{display:block;font-weight:700;padding:0;margin:0 0 4px}
+fieldset{border:0;margin:0;padding:0;justify-self:start;max-width:100%}
+select{display:block;font:inherit;color:inherit;background:var(--base);border:1px solid var(--line);border-radius:var(--r);padding:0 16px;height:48px;max-width:100%}
+.seg{display:flex;border:1px solid var(--line);border-radius:var(--r);height:48px;padding:4px;gap:4px}
+.seg label{position:relative;display:flex}
+.seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.who b,.who span{white-space:nowrap}
+.seg span{display:flex;align-items:center;padding:0 16px;border-radius:var(--r);white-space:nowrap}
+.seg input:checked+span{background:var(--accent);color:var(--on-accent)}
+.seg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:4px}
+input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:24px;margin:0;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:var(--r);background:var(--ink)}
+input[type=range]::-moz-range-track{height:4px;border-radius:var(--r);background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-10px;border-radius:var(--r);border:0;background:var(--accent)}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:var(--r);border:0;background:var(--accent)}
+.ticks{display:flex;justify-content:space-between;color:var(--soft);font-size:15px;margin:0}
+.ticks span{width:24px;display:flex;justify-content:center;white-space:nowrap}
+.ticks span:first-child{justify-content:flex-start}.ticks span:last-child{justify-content:flex-end}
+
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.trace{border-right:1px solid var(--line);display:flex;flex-direction:column}
+.paper{position:relative;flex:1 1 432px;min-height:432px}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.key{display:flex;flex-wrap:wrap;gap:4px 24px;list-style:none;margin:0;padding:8px 16px;border-top:1px solid var(--line);font-size:15px;color:var(--soft)}
+.key li{display:flex;align-items:center;gap:8px}
+.key b{color:var(--ink)}
+.key svg{width:16px;height:16px}
+.bad{color:var(--primary)}
+.answers{margin:0;padding:0;list-style:none;display:grid;grid-template-rows:repeat(3,1fr)}
+.answers li{padding:16px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.answers li+li{border-top:1px solid var(--line)}
+.who{display:flex;justify-content:space-between;gap:8px}
+.who span,.note{color:var(--soft);font-size:15px}
+.verdict{font-size:32px;line-height:32px;letter-spacing:-.02em}
+.wrong .verdict{color:var(--primary)}
+.bar{position:relative;height:16px;border-radius:var(--r);background:var(--fill);overflow:hidden;margin:4px 0}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--ink);transition:width .2s}
+.wrong .bar i{background:var(--primary)}
+.bar u{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:var(--base);border:solid var(--ink);border-width:0 1px}
+
+.sk{background:var(--fill);border-radius:var(--r);color:transparent!important;animation:pulse 1.4s ease-in-out infinite;user-select:none}
+.sk *{visibility:hidden}
+@keyframes pulse{50%{opacity:.5}}
+.message{display:none;min-height:384px;padding:48px 24px;flex-direction:column;justify-content:center;align-items:flex-start;gap:16px}
+.message h2,.message p{margin:0;max-width:472px}
+.message svg{width:100%;max-width:320px;height:48px;stroke:var(--line);fill:none;stroke-width:2}
+.message.error svg{stroke:var(--primary)}
+button{font:inherit;font-weight:700;height:48px;padding:0 24px;border:0;border-radius:var(--r);background:var(--accent);color:var(--on-accent);cursor:pointer}
+[data-state=loading] .real,[data-state=error] .stage,[data-state=empty] .stage{display:none}
+[data-state=ready] .ghost,[data-state=error] .ghost,[data-state=empty] .ghost{display:none}
+[data-state=error] .controls,[data-state=empty] .controls{display:none}
+[data-state=error] .message.error,[data-state=empty] .message.empty{display:flex;border:1px solid var(--line);border-radius:var(--r)}
+[data-state=loading] .controls{pointer-events:none}
+.rows{position:absolute;inset:0;padding:16px;display:grid;grid-template-rows:repeat(3,1fr);align-items:center}
+.rows i{display:block;height:48px}
+.who .sk{width:128px}.ghost .verdict.sk{width:192px}
+
+.more{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:48px 32px;padding-top:64px;padding-bottom:64px}
+h2{font-size:32px;line-height:32px;letter-spacing:-.02em;margin:0 0 16px}
+section p{max-width:608px;margin:0 0 16px}
+.scroll{overflow-x:auto;margin:0 0 24px}
+table{border-collapse:collapse;width:100%}
+caption{text-align:left;color:var(--soft);font-size:15px;padding:0 0 8px}
+th,td{text-align:left;font-weight:400;padding:8px 16px 8px 0;border-bottom:1px solid var(--line)}
+th[scope=col]{color:var(--soft);font-size:15px}
+td{font-weight:700}
+th[scope=col]+th[scope=col],td{text-align:right}
+footer{border-top:1px solid var(--line);padding:24px 0 48px;color:var(--soft);font-size:15px}
+footer p{max-width:704px;margin:0 0 8px}
+@media (max-width:1088px){.stage{grid-template-columns:1fr}.trace{border-right:0;border-bottom:1px solid var(--line)}.controls{grid-template-columns:auto auto}.snr{grid-column:1/-1}.more{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.wrap{padding:0 16px}h1{font-size:48px;line-height:48px}.controls{grid-template-columns:minmax(0,1fr)}fieldset{justify-self:stretch}select{width:100%}.seg label{flex:1 1 auto;min-width:0}.seg span{padding:0 8px;width:100%;justify-content:center;font-size:15px}.intro{padding-top:24px;padding-bottom:16px}.more{padding-top:48px;padding-bottom:48px}.verdict{font-size:28px}.paper{flex-basis:480px;min-height:480px}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}.bar i{transition:none}}
+@media (max-width:360px){.seg{height:auto;flex-direction:column}.seg span{height:40px}}
 </style>
 </head>
 <body>
-<header class="wrap">
+<div class="top"><div class="wrap">
+<div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="var(--ink)"/><path d="M4 21h6l2-3 3 7 4-15 3 13 2-2h4" fill="none" stroke="var(--base)" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/><path d="M5 5h7l-3.5 5z" fill="#ff5c72"/></svg>ECG noise test</div>
+<a href="https://github.com/TSFIRE99-bot/wearable-ecg-noise-stress-test">Code and results</a>
+</div></div>
+<main>
+<div class="wrap intro">
 <h1>Add noise to a heartbeat</h1>
-<p>Choose an ECG and drag the slider to mix in real recorded noise. Three detectors decide whether the rhythm is atrial fibrillation (AF).</p>
-</header>
-<main class="wrap">
+<p>Choose an ECG and mix in real recorded noise. Three detectors decide whether the rhythm is atrial fibrillation (AF).</p>
+</div>
+<div class="wrap" id="app" data-state="loading">
 <form class="controls" onsubmit="return false">
-<div><label for="rec">Recording</label><select id="rec"></select></div>
-<fieldset><legend>Noise</legend><div>
-<label><input type="radio" name="noise" value="em" checked>Electrode motion</label>
-<label><input type="radio" name="noise" value="ma">Muscle</label>
-<label><input type="radio" name="noise" value="bw">Baseline wander</label></div></fieldset>
-<div class="snr"><label for="snr">Signal to noise: <output id="snrText" for="snr">no noise added</output></label><input id="snr" type="range" min="0" max="6" step="1" value="0"></div>
+<div><label class="name" for="rec">Recording and expert label</label><select id="rec" disabled><option>Loading recordings</option></select></div>
+<fieldset><legend>Noise type</legend><div class="seg">
+<label><input type="radio" name="noise" value="em" checked><span>Electrode motion</span></label>
+<label><input type="radio" name="noise" value="ma"><span>Muscle</span></label>
+<label><input type="radio" name="noise" value="bw"><span>Baseline</span></label></div></fieldset>
+<div class="snr"><label class="name" for="snr">Signal to noise: <output id="snrText" for="snr">no noise added</output></label>
+<input id="snr" type="range" min="0" max="6" step="1" value="0" disabled>
+<p class="ticks" aria-hidden="true"><span>None</span><span>24</span><span>18</span><span>12</span><span>6</span><span>0</span><span>−6 dB</span></p></div>
 </form>
-<p id="status" role="alert"></p>
-<canvas id="strip" role="img" aria-label="ECG trace with detected beats"></canvas>
-<ul class="key">
-<li><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0v10" stroke="currentColor" stroke-width="2.5"/></svg><b id="kKept">0</b> beats also found without added noise</li>
-<li style="color:var(--ev)"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0h10L5 10z" fill="currentColor"/></svg><b id="kExtra">0</b> extra beats</li>
-<li style="color:var(--miss)"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.8" fill="none" stroke="currentColor" stroke-width="2"/></svg><b id="kMissed">0</b> missed beats</li>
-</ul>
-<ul class="answers" aria-live="polite" id="answers"></ul>
+<div class="stage">
+<div class="trace">
+<div class="paper"><div class="ghost rows" role="status" aria-label="Loading the recordings"><i class="sk"></i><i class="sk"></i><i class="sk"></i></div><canvas class="real" id="strip" role="img" aria-label="ECG trace with detected beats"></canvas></div>
+<p class="key ghost" aria-hidden="true"><span class="sk">Loading beats</span></p>
+<ul class="key real">
+<li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12" stroke="currentColor" stroke-width="2"/></svg><span><b id="kKept">0</b> beats as without added noise</span></li>
+<li class="bad"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12L8 14z" fill="currentColor"/></svg><span><b id="kExtra">0</b> extra</span></li>
+<li class="bad"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span><b id="kMissed">0</b> missed</span></li>
+</ul></div>
+<ul class="answers" aria-live="polite" id="answers">
+<li class="ghost"><div class="who"><span class="sk">.</span></div><div class="sk verdict">.</div><div class="sk bar"></div><div class="sk note">.</div></li>
+<li class="ghost"><div class="who"><span class="sk">.</span></div><div class="sk verdict">.</div><div class="sk bar"></div><div class="sk note">.</div></li>
+<li class="ghost"><div class="who"><span class="sk">.</span></div><div class="sk verdict">.</div><div class="sk bar"></div><div class="sk note">.</div></li>
+</ul></div>
+<div class="message error" role="alert"><svg viewBox="0 0 320 48" aria-hidden="true"><path d="M0 24h96l8-8 12 24 12-36 8 20h24M184 24h136"/></svg><h2>The recordings didn't load</h2><p>About 4.5 MB of ECG and model data is needed. Check your connection, then load it again.</p><button type="button" id="retry">Load again</button></div>
+<div class="message empty"><svg viewBox="0 0 320 48" aria-hidden="true"><path d="M0 24h320"/></svg><h2>No recordings here yet</h2><p>This copy of the page has no exported ECGs. Run <code>scripts/build_demo.py</code> from the repository to add them.</p></div>
+</div>
 
+<div class="wrap more">
 <section>
 <h2>What happens across the full study</h2>
-<p>One recording can go either way. These results cover 21,799 ECGs from 18,869 patients (PTB-XL, lead I), averaged over five trained copies of each model. Heavy noise is electrode motion at −6 dB, the last slider position.</p>
-<div class="scroll"><table><thead><tr><th scope="col">Error</th><th scope="col">No noise added</th><th scope="col">Heavy noise</th></tr></thead><tbody>
+<p>One recording can go either way. Across the study, noise made gradient boosting raise more false alarms and made the neural network miss more AF.</p>
+<div class="scroll"><table><caption>21,799 ECGs from 18,869 patients (PTB-XL, lead I), averaged over five trained copies of each model. Heavy noise is electrode motion at −6 dB, the last slider position.</caption><thead><tr><th scope="col">Error</th><th scope="col">No noise added</th><th scope="col">Heavy noise</th></tr></thead><tbody>
 <tr><th scope="row">Gradient boosting: false alarms</th><td>1.0%</td><td>13.9%</td></tr>
 <tr><th scope="row">Gradient boosting: missed AF</th><td>15.8%</td><td>27.5%</td></tr>
 <tr><th scope="row">Neural network: false alarms</th><td>1.6%</td><td>1.7%</td></tr>
 <tr><th scope="row">Neural network: missed AF</th><td>13.7%</td><td>50.3%</td></tr></tbody></table></div>
-<p>The first two detectors depend on finding heartbeats. Noise makes the beat finder invent some, and invented beats look like an irregular rhythm. The neural network reads the raw trace, and its main failure is missed AF.</p>
+<p>The single rule and gradient boosting depend on finding heartbeats. Noise makes the beat finder invent some, and invented beats look like an irregular rhythm. The neural network reads the raw trace.</p>
 </section>
-
 <section>
 <h2>What is running here</h2>
-<p>The beat finder, the single rule and the neural network run in your browser. Gradient boosting uses features from the Python pipeline, so its answers were computed in advance with the study's code for every slider position. The gradient boosting model and the network are the first of their five trained copies.</p>
+<p>The beat finder, the single rule and the neural network run in your browser. Gradient boosting uses features from the Python pipeline, so its answers were computed in advance for every slider position. The gradient boosting model and the network are the first of their five trained copies.</p>
 <p>The 12 recordings are a seeded random draw, four from each rhythm label, of 30-second recordings in the study's held-out test set. Noise is mixed by power: at 0 dB the added noise is as strong as the recording.</p>
-<p>The browser code gives the same beats and answers as the study's Python code on all 228 combinations of recording and noise here. <a href="https://github.com/TSFIRE99-bot/wearable-ecg-noise-stress-test">See the code, results and test</a>, archived at <a href="https://doi.org/10.5281/zenodo.24042752">doi:10.5281/zenodo.24042752</a>.</p>
+<p>The browser code gives the same beats and answers as the study's Python code on all 228 combinations of recording and noise here. The study is archived at <a href="https://doi.org/10.5281/zenodo.24042752">doi:10.5281/zenodo.24042752</a>.</p>
 </section>
+</div>
 </main>
 <footer><div class="wrap">
 <p>This is a research demonstration, not a medical device. It can't assess anyone's heart.</p>
@@ -108,11 +171,9 @@ footer p{max-width:44rem;margin:0 0 .6rem}
 "use strict";
 const $ = (id) => document.getElementById(id);
 const NAMES = { A: "atrial fibrillation", N: "normal rhythm", O: "another rhythm" };
-const MODELS = [
-  ["rule", "Single rule", "Flags uneven gaps between beats"],
-  ["lgbm", "Gradient boosting", "29 beat and wave features, computed in advance"],
-  ["cnn", "Neural network", "Reads the raw trace without a beat finder"]];
+const MODELS = [["rule", "Single rule", "Uneven beat gaps"], ["lgbm", "Gradient boosting", "Precomputed"], ["cnn", "Neural network", "Raw trace"]];
 let demo, worker, job = 0, view = null;
+const setState = (s) => { $("app").dataset.state = s; };
 
 function state() {
   const i = Number($("snr").value), noise = document.querySelector("[name=noise]:checked").value;
@@ -134,48 +195,59 @@ function update() {
   draw();
   show("rule", ruleProbability(peaks, demo));
   show("lgbm", rec.ref[key].lgbm);
-  show("cnn", null);
-  worker.postMessage({ job: ++job, ...s });
+  if (worker) { show("cnn", null); worker.postMessage({ job: ++job, ...s }); }
 }
 
+// p === null means the answer is still being computed
 function show(model, p) {
-  const li = $("m-" + model), say = li.querySelector(".say"), bar = li.querySelector(".bar");
-  li.style.opacity = p === null ? .55 : 1;
-  if (p === null) return;
-  const label = demo.records[state().rec].label, af = p >= demo.calibration[model].threshold, right = af === (label === "A");
-  bar.classList.toggle("pos", af);
+  const li = $("m-" + model), verdict = li.querySelector(".verdict"), bar = li.querySelector(".bar"), note = li.querySelector(".note");
+  for (const el of [verdict, bar, note]) el.classList.toggle("sk", p === null);
+  if (p === null) { verdict.textContent = "Reading"; return; }
+  const label = demo.records[state().rec].label, t = demo.calibration[model].threshold, af = p >= t, right = af === (label === "A");
   bar.firstElementChild.style.width = `${p * 100}%`;
-  say.classList.toggle("wrong", !right);
-  say.firstElementChild.textContent = (af ? "AF" : "Not AF") + (right ? "" : af ? ", a false alarm" : ", so AF is missed");
-  say.lastElementChild.textContent = `Score ${p.toFixed(2)}, says AF from ${demo.calibration[model].threshold.toFixed(2)}`;
+  li.classList.toggle("wrong", !right);
+  verdict.textContent = (af ? "AF" : "Not AF") + (right ? "" : af ? ", false alarm" : ", missed");
+  note.textContent = `Score ${p.toFixed(2)}, says AF from ${t.toFixed(2)}`;
+}
+
+function noNetwork() {
+  worker = null;
+  const li = $("m-cnn");
+  li.classList.remove("wrong");
+  for (const c of [".verdict", ".bar", ".note"]) li.querySelector(c).classList.remove("sk");
+  li.querySelector(".bar").style.display = "none";
+  li.querySelector(".verdict").textContent = "No answer";
+  li.querySelector(".note").textContent = "The network didn't run in this browser. Reload the page to try again.";
 }
 
 function draw() {
-  if (!view) return;
-  const cv = $("strip"), css = getComputedStyle(document.documentElement), color = (n) => css.getPropertyValue(n).trim();
-  const w = cv.clientWidth, rows = w < 600 ? 5 : 3, rowH = 150, dpr = window.devicePixelRatio || 1, h = rows * rowH;
-  cv.style.height = h + "px";
+  const cv = $("strip"), w = cv.clientWidth, h = cv.clientHeight;
+  if (!view || !w) return;
+  const css = getComputedStyle(document.documentElement), color = (n) => css.getPropertyValue(n).trim();
+  const rows = w < 600 ? 5 : 3, rowH = h / rows, dpr = window.devicePixelRatio || 1;
   cv.width = w * dpr;
   cv.height = h * dpr;
   const g = cv.getContext("2d"), { x, beats } = view, per = x.length / rows, sx = w / per;
   g.scale(dpr, dpr);
-  g.strokeStyle = color("--grid");
+  g.strokeStyle = color("--primary");
+  g.globalAlpha = .16;
   g.lineWidth = 1;
   g.beginPath();
   const cell = sx * demo.fs * .2;
-  for (let a = 0; a <= w; a += cell) { g.moveTo(a, 0); g.lineTo(a, h); }
-  for (let a = 0; a <= h; a += cell) { g.moveTo(0, a); g.lineTo(w, a); }
+  for (let a = cell; a < w; a += cell) { g.moveTo(a, 0); g.lineTo(a, h); }
+  for (let a = cell; a < h; a += cell) { g.moveTo(0, a); g.lineTo(w, a); }
   g.stroke();
+  g.globalAlpha = 1;
   const sorted = Float32Array.from(x).sort(), q = (f) => sorted[Math.floor(f * (sorted.length - 1))];
-  const mid = (q(.002) + q(.998)) / 2, span = Math.max(q(.998) - q(.002), 1e-6), top = 24, sy = (rowH - top - 12) / span;
+  const mid = (q(.002) + q(.998)) / 2, span = Math.max(q(.998) - q(.002), 1e-6), top = 24, sy = (rowH - top - 16) / span;
   const at = (i) => [(i % per) * sx, Math.floor(i / per) * rowH];
   g.strokeStyle = color("--ink");
-  g.lineWidth = 1.3;
+  g.lineWidth = 1.4;
   g.lineJoin = "round";
   for (let r = 0; r < rows; r++) {
     g.save();
     g.beginPath();
-    g.rect(0, r * rowH + top - 6, w, rowH - top + 4);
+    g.rect(0, r * rowH + top - 4, w, rowH - top + 4);
     g.clip();
     g.beginPath();
     for (let i = 0; i < per; i++) g.lineTo(i * sx, r * rowH + top + (rowH - top) / 2 - (x[r * per + i] - mid) * sy);
@@ -184,34 +256,34 @@ function draw() {
   }
   g.lineWidth = 2;
   g.beginPath();
-  for (const b of beats.kept) { const [a, y] = at(b); g.moveTo(a, y + 4); g.lineTo(a, y + 15); }
+  for (const b of beats.kept) { const [a, y] = at(b); g.moveTo(a, y + 8); g.lineTo(a, y + 18); }
   g.stroke();
-  g.fillStyle = color("--ev");
-  for (const b of beats.extra) { const [a, y] = at(b); g.beginPath(); g.moveTo(a - 5, y + 4); g.lineTo(a + 5, y + 4); g.lineTo(a, y + 15); g.fill(); }
-  g.strokeStyle = color("--miss");
-  for (const b of beats.missed) { const [a, y] = at(b); g.beginPath(); g.arc(a, y + 9.5, 4.5, 0, 7); g.stroke(); }
+  g.fillStyle = g.strokeStyle = color("--primary");
+  for (const b of beats.extra) { const [a, y] = at(b); g.beginPath(); g.moveTo(a - 5, y + 8); g.lineTo(a + 5, y + 8); g.lineTo(a, y + 18); g.fill(); }
+  for (const b of beats.missed) { const [a, y] = at(b); g.beginPath(); g.arc(a, y + 13, 4.5, 0, 7); g.stroke(); }
   cv.setAttribute("aria-label", `30 second ECG trace. ${beats.kept.length} beats match the recording without added noise, ${beats.extra.length} are extra and ${beats.missed.length} are missed.`);
 }
 
-const noNetwork = () => { $("status").textContent = "The neural network didn't run in this browser. The other two detectors still work."; };
-
-(async () => {
+async function start() {
+  setState("loading");
   try {
     demo = (await loadDemo("assets/")).demo;
   } catch (e) {
-    $("status").textContent = "The recordings didn't load. Check your connection and reload the page.";
+    setState("error");
     return;
   }
-  demo.records.forEach((r, i) => {
+  if (!demo.records.length) { setState("empty"); return; }
+  $("rec").replaceChildren(...demo.records.map((r, i) => {
     r.cleanBeats = findBeats(Float32Array.from(r.signal), demo);
-    $("rec").add(new Option(`${r.id}, expert label: ${NAMES[r.label]}`, i));
-  });
-  for (const [id, name, what] of MODELS) {
+    return new Option(`${r.id}, ${NAMES[r.label]}`, i);
+  }));
+  $("answers").replaceChildren(...MODELS.map(([id, name, what]) => {
     const li = document.createElement("li");
     li.id = "m-" + id;
-    li.innerHTML = `<div><b>${name}</b><small>${what}</small></div><div class="bar"><i></i><u style="left:${demo.calibration[id].threshold * 100}%"></u></div><div class="say"><b></b><span></span></div>`;
-    $("answers").append(li);
-  }
+    li.innerHTML = `<div class="who"><b>${name}</b><span>${what}</span></div><div class="verdict"></div><div class="bar"><i></i><u style="left:${demo.calibration[id].threshold * 100}%"></u></div><div class="note"></div>`;
+    return li;
+  }));
+  $("rec").disabled = $("snr").disabled = false;
   worker = new Worker("worker.js");
   worker.onmessage = ({ data }) => {
     if (data.job !== job) return;
@@ -219,11 +291,15 @@ const noNetwork = () => { $("status").textContent = "The neural network didn't r
     else show("cnn", data.cnn);
   };
   worker.onerror = noNetwork;
-  document.querySelector(".controls").addEventListener("input", update);
-  new ResizeObserver(draw).observe($("strip"));
-  matchMedia("(prefers-color-scheme:dark)").addEventListener("change", draw);
+  setState("ready");
   update();
-})();
+}
+
+document.querySelector(".controls").addEventListener("input", () => { if ($("app").dataset.state === "ready") update(); });
+$("retry").addEventListener("click", start);
+new ResizeObserver(draw).observe($("strip"));
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change", draw);
+start();
 </script>
 </body>
 </html>
