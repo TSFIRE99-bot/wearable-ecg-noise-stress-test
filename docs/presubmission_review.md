@@ -73,3 +73,21 @@ flutter is handled, and whether predictive values are presented responsibly.
    (2010) and Engelse and Zeelenberg (1979). Moody and Mark (1983) follows PhysioNet's recommended citation for the
    AFDB.
 3. **Clinical review** by cardiologists (see the brief); update the acknowledgements or author list afterwards.
+
+## Analyses ready for the revision
+
+**Noise-induced false alarms by sex and age (PTB-XL).** Exploratory, run after submission on the stored predictions
+(`scripts/subgroup_false_alarms.py`; tables `outputs/tables/subgroup_false_alarms*.csv`). Use it if a reviewer asks
+about fairness or the SAGER statement, for example as an extension of table S2. Gradient boosting, non-AF recordings,
+−6 dB electrode motion:
+
+- Sex: no difference (false-positive rate 14.0% in women, 13.9% in men; difference 0.1 points [−0.8, 1.0]).
+- Age: 15.5% at ≥ 65 years against 12.8% below 65 (2.7 points [1.8, 3.5]). Most of the gap is present on clean data
+  (1.9% against 0.3%); the noise-induced excess differs by 1.1 points [0.2, 2.0].
+- Older patients did not receive more spurious beats (8.5 against 9.7 net extra beats per minute), but at the same
+  number of extra beats their recordings were called AF more often (30.6% against 26.2% above 10 per minute). The age
+  gap remains in sinus-rhythm recordings (2.4 points [1.5, 3.4]).
+- Logistic regression shows the same age pattern; the rule shows the reverse; the CNN has almost no noise-induced false
+  alarms. Missed AF by subgroup (the CNN's failure) has not been analysed yet.
+- Caveats: not planned before the study, about 60 unadjusted comparisons, one noise draw per condition, and net extra
+  beats only approximate spurious beats.
