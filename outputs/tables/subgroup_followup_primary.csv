@@ -1,0 +1,2 @@
+comparison,n_old,n_young,excess_old,excess_young,diff,ci_lo,ci_hi,p
+"age >=65 minus <65, excess FPR at EM -6 dB, draws r1-r4, gradient boosting",8413,11872,0.14178057767740404,0.13077830188679246,0.011002275790611582,0.00525185732913707,0.016741113972219338,0.001

@@ -91,3 +91,31 @@ about fairness or the SAGER statement, for example as an extension of table S2. 
   alarms. Missed AF by subgroup (the CNN's failure) has not been analysed yet.
 - Caveats: not planned before the study, about 60 unadjusted comparisons, one noise draw per condition, and net extra
   beats only approximate spurious beats.
+
+**Follow-up plan, fixed on 2026-12-13 before the new noise draws were generated.**
+
+- *Primary comparison (the only one tested at α = 0.05 without adjustment):* gradient boosting, non-AF PTB-XL
+  recordings, −6 dB electrode motion. Difference between patients aged ≥ 65 and < 65 in the noise-induced excess
+  false-positive rate (noisy minus clean FPR of the same recording), averaged over four new noise draws (r1–r4).
+  Draw r0 is excluded because the age hypothesis came from it. 95% CI and two-sided p from 1,000 patient-level
+  bootstrap resamples.
+- *Stability:* the same estimate for each draw r0–r4 separately, with its range and standard deviation.
+- *Secondary (Holm-adjusted as one family):* every other comparison: sex, the other models and conditions, the
+  r0-only estimates, and the mechanism checks (clean AF scores and RR irregularity by age, and the age gap after
+  removing recordings coded with premature beats or sinus arrhythmia).
+
+**Follow-up results (2026-12-13; `scripts/subgroup_noise_draws.py`, `scripts/subgroup_followup.py`,
+`outputs/tables/subgroup_followup_*.csv`).** Regenerating draw r0 for 60 recordings reproduced the stored features
+exactly before the new draws were made.
+
+- Primary: the age gap in the noise-induced excess was 1.10 points [0.53, 1.67] (p < 0.001) on draws r1–r4
+  (excess 14.2% at ≥ 65 against 13.1% below 65), the same size as on r0 (1.13).
+- Stability: per-draw gaps 1.13, 1.12, 0.86, 1.61 and 0.80 points for r0–r4 (SD 0.37 across r1–r4); all positive.
+- Mechanism: 13.7% of older and 8.0% of younger non-AF recordings carry a premature-beat or irregular-rhythm code
+  (PVC, PAC, BIGU, TRIGU, SARRH, SVARR). Older patients' clean AF scores and RR irregularity were higher on average,
+  but the medians were similar (irregularity median slightly lower in the older group), so the difference comes from
+  a tail of irregular recordings. Without the coded recordings the excess gap halved to 0.58 points [−0.00, 1.14]
+  and the clean gap fell from 1.6 to 0.9 points.
+- Multiplicity: with 1,000 resamples the smallest bootstrap p is 0.001, so Holm over 64 secondary comparisons cannot
+  go below 0.064 and nothing passes as planned. Post hoc, with p from the bootstrap standard error, 32 of 64 survive
+  Holm; the sex comparisons and the gap without coded recordings do not.
