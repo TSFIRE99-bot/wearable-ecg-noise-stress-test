@@ -55,11 +55,13 @@ plt.rcParams.update({
 ap = argparse.ArgumentParser()
 ap.add_argument("--config", default="configs/local.yaml")
 ap.add_argument("--only", nargs="*")
+ap.add_argument("--revision", action="store_true", help="corrected figure 6(c), written to paper/revision/figures")
 A = ap.parse_args()
 cfg = load_config(A.config)
 P = Paths.from_cfg(cfg)
 T = P.tables
-OUT = ROOT / "paper" / "submission"
+OUT = ROOT / "paper" / ("revision/figures" if A.revision else "submission")
+OUT.mkdir(parents=True, exist_ok=True)
 
 
 def save(fig, name: str) -> None:
@@ -310,8 +312,15 @@ def selective():
     src = s[s.policy.str.startswith("source")].set_index("measure").reindex(list(meas))
     tgt = s[s.policy.str.startswith("target")].set_index("measure").reindex(list(meas))
     yy = np.arange(len(meas))
-    a3.barh(yy + 0.2, src.withheld_all, height=0.38, color="#c0392b", label="CinC threshold")
-    a3.barh(yy - 0.2, tgt.withheld_all, height=0.38, color="#95a5a6", label="PTB-XL threshold")
+    if A.revision:
+        fs = pd.read_csv(T / "filter_score_check.csv")
+        cut = fs[fs.threshold_from.str.startswith("cut")].set_index("measure").reindex(list(meas))
+        a3.barh(yy - 0.27, src.withheld_all, height=0.25, color="#c0392b", label="CinC threshold, whole recordings")
+        a3.barh(yy, cut["withheld: PTB-XL clean"], height=0.25, color="#e8a598", label="CinC threshold, cut to 10 s")
+        a3.barh(yy + 0.27, tgt.withheld_all, height=0.25, color="#95a5a6", label="PTB-XL threshold")
+    else:
+        a3.barh(yy + 0.2, src.withheld_all, height=0.38, color="#c0392b", label="CinC threshold")
+        a3.barh(yy - 0.2, tgt.withheld_all, height=0.38, color="#95a5a6", label="PTB-XL threshold")
     a3.set_yticks(yy)
     a3.set_yticklabels([meas[k][0] for k in meas], fontsize=6.5)
     a3.invert_yaxis()
@@ -321,6 +330,7 @@ def selective():
     a3.set_xlim(0, 0.6)
     a3.legend(fontsize=6.5, loc="lower right")
     a3.grid(axis="y", visible=False)
+    a3.set_axisbelow(True)
     h, l = a1.get_legend_handles_labels()
     fig.legend(h, l, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 0.505), fontsize=6.5, frameon=False)
     fig.tight_layout(h_pad=4.2)

@@ -24,13 +24,15 @@ from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "paper" / "manuscript.md"
+PREPRINT = "--preprint" in sys.argv                  # corrected version with a note above the abstract
+REVISION = PREPRINT or "--revision" in sys.argv      # corrected version, kept apart from the submitted files
+SRC = ROOT / "paper" / ("revision/manuscript_corrected.md" if REVISION else "manuscript.md")
 SUBMISSION = ROOT / "paper" / "submission"          # journal figures live here
-OUT_DIR = SUBMISSION / "physiol_meas"               # Physiological Measurement files
-FIG_DIRS = (SUBMISSION, ROOT / "outputs" / "figures")
+OUT_DIR = ROOT / "paper" / "revision" if REVISION else SUBMISSION / "physiol_meas"
+FIG_DIRS = (*((ROOT / "paper" / "revision" / "figures",) if REVISION else ()), SUBMISSION, ROOT / "outputs" / "figures")
 NO_FIGURES = "--no-figures" in sys.argv
 ANONYMOUS = "--anonymous" in sys.argv
-OUT = OUT_DIR / ("manuscript" + ("_anonymous" if ANONYMOUS else "") + ("_no_figures" if NO_FIGURES else "") + ".docx")
+OUT = OUT_DIR / (("preprint" if PREPRINT else "manuscript") + ("_anonymous" if ANONYMOUS else "") + ("_no_figures" if NO_FIGURES else "") + ".docx")
 FONT = "Times New Roman"
 AUTHOR = "Tejas Menneni"
 
@@ -222,6 +224,10 @@ def add_figure(fname: str, label: str):
 
 # --------------------------------------------------------------------------- parse markdown
 lines = SRC.read_text(encoding="utf-8").splitlines()
+if PREPRINT:
+    note = (ROOT / "paper" / "revision" / "preprint_note.md").read_text(encoding="utf-8").splitlines()
+    k = lines.index("## Abstract")
+    lines[k:k] = [*note, ""]
 i, buf = 0, []
 section = ""
 after_table = False   # the paragraph right after a table is its note

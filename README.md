@@ -30,8 +30,12 @@ Full run, 5 seeds; 95% bootstrap CIs are in `outputs/tables/`.
 - The models fail in opposite directions. Beat-based models lose specificity and raise false alarms (gradient boosting 0.98 → 0.82); the CNN loses sensitivity and misses AF (0.85 → 0.42).
 - Noise augmentation leaves clean performance unchanged and adds up to 0.030 AUROC under severe noise, but only for the noise types it contains (`rev_augablation.csv`).
 - The failure directions replicate on PTB-XL corrupted with the full noise grid (`scripts/external_noise.py`): under electrode motion at −6 dB the rule's specificity falls 0.91 → 0.38 and the CNN's sensitivity 0.86 → 0.50.
-- The false alarms start in beat detection. Against cardiologist annotations the R-peak detector adds about 15 spurious beats per minute at −6 dB electrode motion, and clean-signal R peaks restore the feature models' specificity (`rev_rpeak_validation.csv`, `rev_oracle.csv`).
-- Quality thresholds transfer poorly: a threshold set on CinC training data withholds 0–52% of clean PTB-XL recordings depending on the measure (`selective_thresholds.csv`).
+- The false alarms start in beat detection. Against cardiologist annotations the R-peak detector adds about 15 spurious beats per minute at −6 dB electrode motion (`rev_rpeak_validation.csv`).
+- A diagnostic test confirms it. Giving gradient boosting the beat positions from the clean signal cuts its false-positive rate at −6 dB electrode motion from 18.2% to 1.5% (`rev_oracle.csv`). This locates the cause; it is not a fix, because a real device has no clean copy of the signal. Sensitivity also falls, from 0.76 to 0.66.
+- Training on noisy copies is something a developer could do. It lowers the same false-positive rate from 18.2% to 7.0% on the internal test set, but only from 13.9% to 12.4% on PTB-XL. On the internal set sensitivity also falls, from 0.76 to 0.66; on PTB-XL it does not (`failure_modes.csv`, `rev_external_grid.csv`).
+- A quality threshold set on CinC training data withholds 0–52% of clean PTB-XL recordings, depending on the measure (`selective_thresholds.csv`). **Correction (2026-12-16):** for the worst measure, nearly all of this is recording length, not the device. CinC recordings are mostly 30 s long and PTB-XL recordings 10 s. With thresholds set on CinC recordings cut to 10 s, the range is 0–12%, and the worst measure drops from 51.5% to 5.5% (`scripts/filter_score_check.py`, `filter_score_check.csv`). v1.0.6 and the submitted manuscript predate this check.
+- Exploratory, 2026-12-16: on 10 s PTB-XL recordings, the mean of NeuroKit2's averageQRS index barely separates clean recordings from the same ones at −6 dB (AUROC 0.59 for electrode motion, 0.50 for muscle artifact). A beat-shape correlation that is not rescaled within the recording reaches 0.95 and 0.93 (`averageqrs_separation.csv`).
+- Exploratory, 2026-12-16, negative result: keeping an alarm only when a second beat detector also leads to an AF call did not clearly beat a stricter threshold at the same sensitivity, for any of three detectors (`second_detector_check.csv`).
 
 ## Architecture
 
@@ -100,6 +104,9 @@ python scripts/internal_revision.py --config configs/local.yaml all    # extra n
 python scripts/rpeak_validation.py --config configs/local.yaml         # 7 detectors vs MIT-BIH expert beat annotations
 python scripts/detector_ablation.py --config configs/local.yaml        # feature models refitted on other detectors
 python scripts/selective_prediction.py --config configs/local.yaml     # 7 quality measures, coverage-risk, transfer
+python scripts/filter_score_check.py --config configs/local.yaml       # quality thresholds matched for recording length
+python scripts/averageqrs_check.py --config configs/local.yaml         # what the mean averageQRS index measures
+python scripts/second_detector_check.py --config configs/local.yaml    # can a second beat detector confirm alarms?
 python scripts/natural_noise_afdb.py --config configs/local.yaml       # naturally noisy Holter recordings (AFDB)
 python scripts/augmentation_ablation.py --config configs/local.yaml all-tabular
 python scripts/augmentation_ablation.py --config configs/local.yaml train-cnn --cnn-seeds 0 1 2
@@ -113,6 +120,35 @@ The MIT-BIH Arrhythmia Database (`mitdb`) and MIT-BIH Atrial Fibrillation Databa
 `<raw_dir>/mitdb` and `<raw_dir>/afdb`; download them from PhysioNet first.
 
 On Windows, keep the virtual environment on a short path (e.g. `C:\venvs\ecg`); pip fails on paths longer than 260 characters.
+
+## Where each main number comes from
+
+After the full study and the revision analyses above, each number can be read from one file in `outputs/tables/`. "EM −6 dB"
+is electrode motion at −6 dB; models use standard training unless stated.
+
+| Result | Value | File | Made by |
+|---|---|---|---|
+| Clean AUROC, internal and PTB-XL | CNN 0.984, gradient boosting 0.981 internal | `main_internal.csv`, `main_external.csv` | `python -m ecgrobust report` |
+| Gradient boosting false-positive rate, EM −6 dB, internal | 18.2% (clean 2.4%) | `failure_modes.csv` | `python -m ecgrobust report` |
+| Same, beat positions taken from the clean signal (diagnostic test) | 1.5% | `rev_oracle.csv` | `internal_revision.py`, `revision_stats.py` |
+| Same, trained with noise, internal | 7.0% | `failure_modes.csv` | `python -m ecgrobust report` |
+| Same, trained with noise, PTB-XL | 12.4% (standard training 13.9%) | `rev_external_grid.csv` | `external_noise.py`, `revision_stats.py` |
+| Sensitivity, EM −6 dB, four new noise draws | gradient boosting 0.760, CNN 0.419 | `rev_primary.csv` | `internal_revision.py`, `revision_stats.py` |
+| Spurious beats per minute, EM −6 dB | about 15 | `rev_rpeak_validation.csv` | `rpeak_validation.py`, `revision_stats.py` |
+| Clean PTB-XL withheld by CinC quality thresholds | 0–52% | `selective_thresholds.csv` | `selective_prediction.py` |
+| Same, thresholds set on CinC recordings cut to 10 s | 0–12% | `filter_score_check.csv` | `filter_score_check.py` |
+
+False-positive rate is 1 − specificity.
+
+| Setting | Value (`configs/default.yaml`) |
+|---|---|
+| Noise types | baseline wander, muscle artifact, electrode motion |
+| Noise levels (SNR) | 24, 18, 12, 6, 0 and −6 dB |
+| Model training seeds | 0, 1, 2, 3, 4 |
+| Train/test split seed | 2017 |
+| Test noise seed | 4242 |
+| Noise-training seed | 777 |
+| Bootstrap seed | 99 |
 
 ## Design decisions
 

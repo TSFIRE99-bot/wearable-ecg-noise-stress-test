@@ -28,7 +28,9 @@ ROOT = Path(__file__).resolve().parents[1]
 TAB, FIG = ROOT / "outputs" / "tables", ROOT / "outputs" / "figures"
 NO_FIGURES = "--no-figures" in sys.argv
 ANONYMOUS = "--anonymous" in sys.argv
-OUT = ROOT / "paper" / "submission" / "physiol_meas" / ("supplementary" + ("_anonymous" if ANONYMOUS else "")
+REVISION = "--revision" in sys.argv                   # corrected version, kept apart from the submitted files
+TEXT = ROOT / "paper" / "revision" if REVISION else ROOT / "paper"
+OUT = (TEXT if REVISION else ROOT / "paper" / "submission" / "physiol_meas") / ("supplementary" + ("_anonymous" if ANONYMOUS else "")
                                        + ("_no_figures" if NO_FIGURES else "") + ".docx")
 TITLE = "Stress-testing wearable ECG atrial fibrillation classifiers with real recorded noise"
 SUPP_TITLE = "Extended methods and results"    # 28 characters
@@ -246,7 +248,7 @@ if not ANONYMOUS:
     doc.add_paragraph("Code and all result tables: https://github.com/TSFIRE99-bot/wearable-ecg-noise-stress-test "
                       "(release v1.0.6, archived at https://doi.org/10.5281/zenodo.24403832).")
 
-render_md(ROOT / "paper" / "supplement_methods.md")
+render_md(TEXT / "supplement_methods.md")
 
 # Figure S1
 doc.add_heading("Supplementary figure S1", level=1).paragraph_format.page_break_before = True
@@ -311,7 +313,7 @@ caption("Table S3.", "Where the manuscript addresses each topic of the TRIPOD+AI
         "2024). Topic names are paraphrased; file names refer to the public code repository.")
 table(tr, size=7.5)
 
-render_md(ROOT / "paper" / "supplement_items.md")
+render_md(TEXT / "supplement_items.md")
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
 doc.save(OUT)

@@ -117,5 +117,44 @@ exactly before the new draws were made.
   a tail of irregular recordings. Without the coded recordings the excess gap halved to 0.58 points [−0.00, 1.14]
   and the clean gap fell from 1.6 to 0.9 points.
 - Multiplicity: with 1,000 resamples the smallest bootstrap p is 0.001, so Holm over 64 secondary comparisons cannot
-  go below 0.064 and nothing passes as planned. Post hoc, with p from the bootstrap standard error, 32 of 64 survive
-  Holm; the sex comparisons and the gap without coded recordings do not.
+  go below 0.064 and nothing passes as planned. Rerun on 2026-12-16 with 10,000 resamples (`--resamples 10000`,
+  `outputs/tables/subgroup_b10000/`): 32 of 64 survive Holm. For gradient boosting no sex comparison survives, and
+  neither does the excess gap without coded recordings (0.58 points [0.02, 1.15], Holm p = 1). For the rule, four sex
+  comparisons do survive: it raised fewer false alarms in women (3.9 points fewer at −6 dB electrode motion). The
+  primary result is unchanged (1.10 points [0.53, 1.66], p = 0.0002).
+
+## Correction needed: quality-threshold transfer is mostly recording length
+
+Found on 2026-12-16, after submission (`scripts/filter_score_check.py`, `outputs/tables/filter_score_check.csv`). The
+average-QRS index rescales beat distances within each recording, so its mean depends on the number of beats. CinC
+recordings last 30 s at the median and PTB-XL recordings 10 s. Share withheld at the CinC 5th-percentile threshold:
+
+| Measure | CinC test, whole | CinC test, cut to 10 s | PTB-XL clean, as submitted | PTB-XL clean, length-matched threshold |
+|---|---|---|---|---|
+| Average QRS | 5.2% | 46.0% | 51.5% | 5.5% |
+| Two-detector agreement | 4.1% | 11.7% | 21.6% | 10.5% |
+| Relative QRS-band power | 5.5% | 6.5% | 13.2% | 12.1% |
+| Kurtosis | 5.3% | 11.2% | 2.1% | 0.8% |
+| Baseline power | 5.5% | 3.7% | 2.8% | 3.1% |
+| Learned | 4.3% | 6.6% | 3.0% | 1.7% |
+| Fuzzy (Zhao) | 0.0% | 0.0% | 0.0% | 0.0% |
+
+The reported numbers are right; the explanation "does not transfer between devices" is mostly wrong. It appears in the
+abstract, H4, sections 3.8, 4 and 5, the novelty claim (table S5) and the cover letter. The error-direction and
+beat-detection findings do not depend on it.
+
+Two smaller points to fix in the same revision: state that the clean-signal R-peak experiment is a diagnostic test and
+not a remedy, and report in the text that noise-augmented gradient boosting lost internal sensitivity at −6 dB
+electrode motion (0.759 to 0.659), because the abstract says augmentation "reduced both errors".
+
+## Two further exploratory checks (2026-12-16)
+
+- **Mean averageQRS on short recordings** (`scripts/averageqrs_check.py`). On PTB-XL it hardly separates clean recordings
+  from the same ones at −6 dB: AUROC 0.593 for electrode motion and 0.496 for muscle artifact, against 0.954 and 0.926
+  for a beat-shape correlation that is not rescaled. On CinC it reaches 0.802 and 0.669. If a reviewer asks why this
+  index helped abstention less than two-detector agreement, this is a likely reason. Not in the manuscript.
+- **Second beat detector as a check on alarms** (`scripts/second_detector_check.py`). At −6 dB electrode motion the
+  false-positive rate of gradient boosting fell from 18.2% to 6.7–8.6%, and sensitivity from 0.759 to 0.547–0.651. A
+  stricter threshold at the same sensitivity gave 6.3–10.5%, and every interval for the difference included zero. The
+  CNN as second opinion was better at −6 dB electrode motion only (1.0% against 2.3%, difference −1.3 points [−2.9,
+  −0.2], unadjusted), at a sensitivity of 0.400. No remedy is claimed.

@@ -15,8 +15,9 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 T = ROOT / "outputs" / "tables"
-TEMPLATE = ROOT / "paper" / "supplement_items_template.md"
-OUT = ROOT / "paper" / "supplement_items.md"
+TEXT = ROOT / "paper" / "revision" if "--revision" in sys.argv else ROOT / "paper"
+TEMPLATE = TEXT / "supplement_items_template.md"
+OUT = TEXT / "supplement_items.md"
 
 MODEL = {"rule": "Rule (RMSSD/RR)", "logreg": "Logistic regression", "lgbm": "Gradient boosting", "cnn": "1-D CNN"}
 MODELS = list(MODEL)
@@ -274,6 +275,20 @@ def selective_thresholds():
                      "Clean PTB-XL withheld, PTB-XL threshold, %"])
 
 
+def length_matched():
+    s = pd.read_csv(T / "filter_score_check.csv")
+    rows = []
+    for meas in MEAS:
+        g = s[s.measure == meas]
+        g = g.set_index(g.threshold_from.str.split().str[0])
+        pct = lambda r, c: f"{100 * g.loc[r, 'withheld: ' + c]:.1f}"  # noqa: E731
+        rows.append([MEAS[meas], pct("whole", "CinC test whole"), pct("whole", "CinC test cut to 10 s"),
+                     pct("whole", "PTB-XL clean"), pct("cut", "CinC test cut to 10 s"), pct("cut", "PTB-XL clean")])
+    return md(rows, ["Measure", "Whole-recording threshold: CinC test, whole, %",
+                     "Whole-recording threshold: CinC test, cut to 10 s, %", "Whole-recording threshold: clean PTB-XL, %",
+                     "Length-matched threshold: CinC test, cut to 10 s, %", "Length-matched threshold: clean PTB-XL, %"])
+
+
 def selective_curves():
     cr = pd.read_csv(T / "selective_coverage_risk.csv")
     rows = []
@@ -323,7 +338,7 @@ def prevalence():
 TABLES = {"external_grid": external_grid, "rhythm": rhythm, "variance": variance, "altnoise": altnoise,
           "rpeak": rpeak, "pseudo": pseudo, "oracle": oracle, "detector": detector, "regional": regional, "cnn": cnn,
           "afdb": afdb, "augablation": augablation, "selective_thresholds": selective_thresholds,
-          "selective_curves": selective_curves, "operating": operating, "prevalence": prevalence}
+          "selective_curves": selective_curves, "length_matched": length_matched, "operating": operating, "prevalence": prevalence}
 
 
 def main():
