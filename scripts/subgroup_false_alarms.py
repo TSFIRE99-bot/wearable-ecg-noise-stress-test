@@ -90,11 +90,17 @@ def boot_diff(values: np.ndarray, group: np.ndarray, patients: np.ndarray, rng) 
 
 
 def main():
+    global B
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", default="configs/default.yaml")
+    ap.add_argument("--resamples", type=int, default=1000, help="bootstrap resamples")
+    ap.add_argument("--tables", help="write (and read earlier tables) here instead of outputs/tables")
     a = ap.parse_args()
     cfg = load_config(a.config)
     paths = Paths.from_cfg(cfg)
+    B = a.resamples
+    tables = Path(a.tables) if a.tables else paths.tables
+    tables.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(2017)
     meta = load_meta(Path(cfg["data"]["ptbxl"]["dir"]))
 
@@ -115,7 +121,7 @@ def main():
         if m == "lgbm":
             gb = df
     res = pd.DataFrame(rows)
-    res.to_csv(paths.tables / "subgroup_false_alarms.csv", index=False)
+    res.to_csv(tables / "subgroup_false_alarms.csv", index=False)
 
     clean_beats = pd.read_parquet(paths.features / "external__clean.parquet", columns=["rr_n_beats"]).rr_n_beats
     assert clean_beats.index[0] == "ptbxl_00001"
@@ -127,7 +133,7 @@ def main():
             mech.append(dict(grouping=gname, group=lab, n=len(s), extra_beats_per_min=s.extra_bpm.mean(),
                              share_extra_gt10=(s.extra_bpm > 10).mean(), fpr_em6=s["EM -6 dB"].mean(),
                              n_sinus=int(s.sinus.sum()), fpr_em6_sinus=s.loc[s.sinus, "EM -6 dB"].mean()))
-    pd.DataFrame(mech).to_csv(paths.tables / "subgroup_false_alarms_mechanism.csv", index=False)
+    pd.DataFrame(mech).to_csv(tables / "subgroup_false_alarms_mechanism.csv", index=False)
 
     gb["extra_bin"] = pd.cut(gb.extra_bpm, [-np.inf, 5, 10, np.inf], labels=["<=5", "5-10", ">10"])
     bins = []
@@ -135,19 +141,19 @@ def main():
         t = gb.groupby(["extra_bin", gcol], observed=True)["EM -6 dB"].agg(["mean", "size"]).reset_index()
         t["grouping"], t["group"] = gname, np.where(t[gcol], la, lb)
         bins.append(t.drop(columns=gcol).rename(columns={"mean": "fpr_em6", "size": "n"}))
-    pd.concat(bins).to_csv(paths.tables / "subgroup_false_alarms_by_extra_beats.csv", index=False)
+    pd.concat(bins).to_csv(tables / "subgroup_false_alarms_by_extra_beats.csv", index=False)
 
     sin = gb[gb.sinus]
     srows = []
     for gname, gcol, (la, lb) in GROUPS:
         est, lo, hi, p = boot_diff(sin["EM -6 dB"].to_numpy(), sin[gcol].to_numpy(), sin.patient_id.to_numpy(), rng)
         srows.append(dict(grouping=gname, group_a=la, group_b=lb, diff=est, ci_lo=lo, ci_hi=hi, p_unadjusted=p))
-    pd.DataFrame(srows).to_csv(paths.tables / "subgroup_false_alarms_sinus.csv", index=False)
+    pd.DataFrame(srows).to_csv(tables / "subgroup_false_alarms_sinus.csv", index=False)
 
     prim = res[(res.model == "Gradient boosting") & res.condition.isin(["clean", "EM -6 dB", "EM -6 dB minus clean"])]
     print(prim.assign(**{c: (100 * prim[c]).round(1) for c in ["fpr_a", "fpr_b", "diff", "ci_lo", "ci_hi"]})
           .drop(columns="model").to_string(index=False))
-    print("wrote", paths.tables / "subgroup_false_alarms*.csv")
+    print("wrote", tables / "subgroup_false_alarms*.csv")
 
 
 if __name__ == "__main__":

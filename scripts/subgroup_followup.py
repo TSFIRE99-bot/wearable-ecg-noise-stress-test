@@ -33,6 +33,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -79,11 +80,17 @@ def calls(df):
 
 
 def main():
+    global B
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/default.yaml")
+    ap.add_argument("--resamples", type=int, default=1000, help="bootstrap resamples")
+    ap.add_argument("--tables", help="write (and read earlier tables) here instead of outputs/tables")
     a = ap.parse_args()
     cfg = load_config(a.config)
     paths = Paths.from_cfg(cfg)
+    B = a.resamples
+    tables = Path(a.tables) if a.tables else paths.tables
+    tables.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(20261213)
 
     db = pd.read_csv(Path(cfg["data"]["ptbxl"]["dir"]) / "ptbxl_database.csv", index_col="ecg_id")
@@ -115,7 +122,7 @@ def main():
                               n_old=int(rec.old.sum()), n_young=int((~rec.old).sum()),
                               excess_old=rec.excess_new[rec.old].mean(), excess_young=rec.excess_new[~rec.old].mean(),
                               diff=est, ci_lo=lo, ci_hi=hi, p=p)])
-    prim.to_csv(paths.tables / "subgroup_followup_primary.csv", index=False)
+    prim.to_csv(tables / "subgroup_followup_primary.csv", index=False)
 
     # ---- stability across draws
     draws = []
@@ -125,7 +132,7 @@ def main():
                           fpr_young=rec[f"fpr_r{r}"][~rec.old].mean(),
                           excess_diff=ex[rec.old].mean() - ex[~rec.old].mean()))
     draws = pd.DataFrame(draws)
-    draws.to_csv(paths.tables / "subgroup_followup_by_draw.csv", index=False)
+    draws.to_csv(tables / "subgroup_followup_by_draw.csv", index=False)
 
     # ---- secondary family
     sec = []
@@ -159,19 +166,21 @@ def main():
     mech = pd.DataFrame(mech_rows)
     mech["share_irregular_old"] = rec.irregular[rec.old].mean()
     mech["share_irregular_young"] = rec.irregular[~rec.old].mean()
-    mech.to_csv(paths.tables / "subgroup_followup_mechanism.csv", index=False)
+    mech.to_csv(tables / "subgroup_followup_mechanism.csv", index=False)
 
-    earlier = pd.read_csv(paths.tables / "subgroup_false_alarms.csv")
+    earlier = pd.read_csv(tables / "subgroup_false_alarms.csv")
     for _, r in earlier.iterrows():
         sec.append(dict(comparison=f"r0: {r.model}, {r.condition}, {r.group_a} minus {r.group_b}", diff=r["diff"],
                         ci_lo=r.ci_lo, ci_hi=r.ci_hi, p=max(1 / B, r.p_unadjusted), a=r.fpr_a, b=r.fpr_b))
-    sinus = pd.read_csv(paths.tables / "subgroup_false_alarms_sinus.csv")
+    sinus = pd.read_csv(tables / "subgroup_false_alarms_sinus.csv")
     for _, r in sinus.iterrows():
         sec.append(dict(comparison=f"r0 sinus only: gradient boosting, EM -6 dB, {r.group_a} minus {r.group_b}",
                         diff=r["diff"], ci_lo=r.ci_lo, ci_hi=r.ci_hi, p=max(1 / B, r.p_unadjusted)))
     sec = pd.DataFrame(sec)
     sec["p_holm"] = holm(sec.p)
-    sec.to_csv(paths.tables / "subgroup_followup_holm.csv", index=False)
+    sec["p_normal"] = 2 * norm.sf(np.abs(sec["diff"] / ((sec.ci_hi - sec.ci_lo) / (2 * 1.96))))   # post hoc
+    sec["p_normal_holm"] = holm(sec.p_normal)
+    sec.to_csv(tables / "subgroup_followup_holm.csv", index=False)
 
     pct = lambda d, cs: d.assign(**{c: (100 * d[c]).round(2) for c in cs if c in d})
     pd.set_option("display.width", 220, "display.max_colwidth", 110)
